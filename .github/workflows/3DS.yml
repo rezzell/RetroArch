@@ -26,9 +26,6 @@ on:
 permissions:
   contents: read
 
-env:
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -37,19 +34,33 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    container: 
-      image: reallibretroretroarch/libretro-build-devkitpro:latest
-      options: --user root --dns 1.1.1.1 --dns 8.8.8.8
+    # The image's glibc is too old for the runner's Node 24.
+    # Run JavaScript actions on the host and only compile in the image.
+    env:
+      CTR_IMAGE: reallibretroretroarch/libretro-build-devkitpro:latest
 
     steps:
-    - uses: taiki-e/checkout-action@v1
-    
-    - name: Compile Salamander
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+
+    - name: Compile Salamander and RA
       run: |
-        make -f Makefile.ctr.salamander -j$(getconf _NPROCESSORS_ONLN) USE_CTRULIB_2=1 clean
-        make -f Makefile.ctr.salamander -j$(getconf _NPROCESSORS_ONLN) USE_CTRULIB_2=1
-    
-    - name: Compile RA
-      run: |
-        make -f Makefile.ctr -j$(getconf _NPROCESSORS_ONLN) USE_CTRULIB_2=1 clean
-        make -f Makefile.ctr -j$(getconf _NPROCESSORS_ONLN) USE_CTRULIB_2=1 HAVE_STATIC_DUMMY=1 info all
+        docker run --rm --user root --dns 1.1.1.1 --dns 8.8.8.8 \
+          -v "$PWD":/src -w /src "$CTR_IMAGE" bash -c '
+          set -e
+          jobs=$(getconf _NPROCESSORS_ONLN)
+          make -f Makefile.ctr.salamander -j"$jobs" USE_CTRULIB_2=1 clean
+          make -f Makefile.ctr.salamander -j"$jobs" USE_CTRULIB_2=1
+          make -f Makefile.ctr -j"$jobs" USE_CTRULIB_2=1 clean
+          make -f Makefile.ctr -j"$jobs" USE_CTRULIB_2=1 HAVE_STATIC_DUMMY=1 info all
+        '
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: RA-3ds-dummy-${{ github.sha }}
+        if-no-files-found: error
+        path: |
+          retroarch_3ds*.3dsx
+          retroarch_3ds*.cia
+          retroarch_3ds*.smdh
