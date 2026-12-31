@@ -16,6 +16,12 @@ on:
       - '!.github/workflows/*.yml'
       - '.github/workflows/MSYS2.yml'
     # ci_paths: end
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to build
+        required: false
+        type: string
   repository_dispatch:
     types: [run_build]
 
@@ -54,6 +60,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.event.client_payload.ref || github.sha }}
 
       - name: Set up MSYS2
         id: msys2
