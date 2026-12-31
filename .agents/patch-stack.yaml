@@ -1,0 +1,18 @@
+upstream: libretro/RetroArch
+remotes:
+  upstream: https://github.com/libretro/RetroArch.git
+  origin: git@github.com:rezzell/RetroArch.git
+path:
+  start: master
+  finish: integration/latest
+features:
+  - branch: feat/enable-s3-platforms
+    order: 1
+  - branch: chore/workflow-dispatch-build-refs
+    order: 2
+  - branch: chore/fork-ci
+    order: 3
+    depends_on:
+      - chore/workflow-dispatch-build-refs
+  - branch: docs/fork-maintenance
+    order: 4
